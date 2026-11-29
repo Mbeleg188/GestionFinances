@@ -18,7 +18,7 @@ public class MenuController
                     TransactionController.Demarrer();
                     break;
                 case "3":
-                    TableauBord.AfficherMenu();
+                    TableauBordController.Demarrer();
                     break;
                 case "4":
                     BilanView.AfficherMenu();
