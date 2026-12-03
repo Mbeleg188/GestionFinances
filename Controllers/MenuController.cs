@@ -12,7 +12,8 @@ public class MenuController
             switch (saisie)
             {
                 case "1":
-                    CategoryView.AfficherMenu();
+                    CategorieController controller = new CategorieController();
+controller.Demarrer();
                     break;
                 case "2":
                     TransactionView.AfficherMenu();
