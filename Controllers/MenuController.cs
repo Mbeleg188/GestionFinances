@@ -16,10 +16,10 @@ public class MenuController
 controller.Demarrer();
                     break;
                 case "2":
-                    TransactionView.AfficherMenu();
+                    TransactionController.Demarrer();
                     break;
                 case "3":
-                    TableauBord.AfficherMenu();
+                    TableauBordController.Demarrer();
                     break;
                 case "4":
                     BilanView.AfficherMenu();

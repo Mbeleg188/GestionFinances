@@ -1,56 +1,90 @@
+# GestionFinances
 
+Application console de gestion des finances personnelles développée en **C# .NET 9**, suivant une architecture **MVC** (Model – View – Controller).
 
-1. Présentation du projet
+---
 
-Le Système de gestion des finances personnelles est une application console développée en C# dans le cadre d'un projet académique.
+## Prérequis
 
-Elle a pour objectif de permettre à un utilisateur de suivre et d'analyser ses finances personnelles en enregistrant ses revenus, ses dépenses et ses épargnes.
+- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- Git
 
-L'application permettra notamment de consulter sa situation financière, de suivre l'évolution de ses opérations et de mieux comprendre la répartition de ses dépenses.
-2. Objectifs du projet
+---
 
-Enregistrer et gérer les revenus, les dépenses et les épargnes.
+## Installation et lancement
 
-Organiser les opérations financières par catégories.
+```bash
+git clone https://github.com/Mbeleg188/GestionFinances.git
+cd GestionFinances
+git checkout develop
+dotnet run
+```
 
-Consulter l'historique des transactions.
+> Le travail du groupe se trouve sur la branche `develop`, pas `main`. Un `git pull` sur `main` ne montre rien de nouveau.
 
-Calculer le résultat financier et le montant restant disponible.
+---
 
-Analyser les dépenses par catégorie.
+## Architecture du projet
 
-Consulter un bilan financier mensuel.
+Le projet suit le patron MVC : les **Models** définissent les données, les **Services** contiennent la logique métier, les **Views** gèrent l'affichage console, et les **Controllers** font le lien entre les deux.
 
-Exporter les données au format CSV.
+```
+GestionFinances/
+├── Program.cs
+├── Models/          → TypeTransactions, Categorie, Transaction
+├── Data/            → ApplicationData (stockage en mémoire)
+├── Services/        → GestionTransactionService, CalculFinancierService
+├── Views/           → MenuView, TransactionView, TableauBordView, ...
+└── Controllers/     → MenuController, TransactionController, TableauBordController, ...
+```
 
-3. Technologies utilisées
+---
 
-Langage : C#
+## Fonctionnalités
 
-Plateforme : .NET
+### ✅ Gestion des transactions
+- Ajouter une transaction (description, montant, type, catégorie, date)
+- Afficher l'historique complet, trié par date et coloré (vert = revenu, rouge = dépense)
+- Filtrer par type (revenu/dépense), par période ou par catégorie
+- Modifier un ou plusieurs champs d'une transaction existante
+- Supprimer une transaction avec confirmation
 
-Type d'application : Application console
+### ✅ Tableau de bord financier
+- Vue d'ensemble : revenus totaux, dépenses, solde, taux d'épargne, moyenne des dépenses
+- Répartition des dépenses par catégorie avec barre visuelle proportionnelle
+- Répartition des revenus par catégorie
+- Top 5 des dépenses les plus élevées
+- Évolution mensuelle sur les 12 derniers mois
+- Statistiques du mois en cours avec évaluation automatique (positif / déficit)
 
-Architecture : MVC (Model – View – Controller)
+### 🔲 À implémenter
+- Gestion des catégories (CRUD)
+- Bilan mensuel détaillé
+- Export CSV
 
-Gestion des données : Collections en mémoire (List<T>)
+---
 
-Manipulation des fichiers : System.IO
+## Données
 
-Gestion de versions : Git et GitHub
+Les données sont stockées **en mémoire** pendant la session. Elles sont perdues à la fermeture de l'application (la persistance via export CSV est prévue).
 
-5. Architecture du projet
+8 catégories sont créées par défaut au démarrage : Alimentation, Logement, Transport, Loisirs, Santé, Salaire, Freelance, Autre revenu.
 
-Le projet adopte l'architecture MVC afin de séparer les responsabilités :
+---
 
-Models : représentation des données et des règles métier.
+## Workflow Git du groupe
 
-Views : interfaces console et affichage des informations.
+Le travail se fait sur la branche `develop`. Ne jamais committer directement sur `main`.
 
-Controllers : coordination des interactions entre les vues et les traitements.
+**Récupérer les modifications du groupe :**
+```bash
+git checkout develop
+git pull origin develop
+```
 
-Services : traitements métier et opérations spécialisées.
-
-Exceptions : gestion des exceptions personnalisées lorsque nécessaire.
-
-Exports : stockage des fichiers CSV générés.
+**Pousser ses modifications :**
+```bash
+git add .
+git commit -m "feat: description de ce que tu as fait"
+git push origin develop
+```
