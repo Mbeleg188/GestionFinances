@@ -1,3 +1,4 @@
+
 namespace GestionFinances;
 
 /// <summary>
@@ -14,16 +15,17 @@ public static class ApplicationData
     static ApplicationData()
     {
         // Catégories par défaut
-        Categories.Add(new Categorie(_nextCategorieId++, "Alimentation", TypeTransaction.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Logement", TypeTransaction.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Transport", TypeTransaction.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Loisirs", TypeTransaction.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Santé", TypeTransaction.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Salaire", TypeTransaction.Revenu));
-        Categories.Add(new Categorie(_nextCategorieId++, "Freelance", TypeTransaction.Revenu));
-        Categories.Add(new Categorie(_nextCategorieId++, "Autre revenu", TypeTransaction.Revenu));
+        Categories.Add(new Categorie(_nextCategorieId++, "Alimentation", TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Logement", TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Transport", TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Loisirs", TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Santé", TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Salaire", TypeCategorie.Revenu));
+        Categories.Add(new Categorie(_nextCategorieId++, "Freelance", TypeCategorie.Revenu));
+        Categories.Add(new Categorie(_nextCategorieId++, "Autre revenu", TypeCategorie.Revenu));
     }
 
     public static int ProchainIdTransaction() => _nextTransactionId++;
+
     public static int ProchainIdCategorie() => _nextCategorieId++;
 }

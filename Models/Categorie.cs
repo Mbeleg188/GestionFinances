@@ -1,3 +1,4 @@
+
 namespace GestionFinances;
 
 public enum TypeCategorie
@@ -29,5 +30,10 @@ public class Categorie
     public void Desactiver()
     {
         Active = false;
+    }
+
+    public void Reactiver()
+    {
+        Active = true;
     }
 }
