@@ -49,12 +49,13 @@ public class TableauBordController
     {
         decimal revenus   = _calcul.TotalRevenus();
         decimal depenses  = _calcul.TotalDepenses();
+        decimal epargne   = _calcul.TotalEpargne();
         decimal solde     = _calcul.Solde();
         int nb            = _calcul.NombreTransactions();
         double taux       = _calcul.TauxEpargne();
         decimal moy       = _calcul.MoyenneDepenses();
 
-        TableauBord.AfficherVueEnsemble(revenus, depenses, solde, nb, taux, moy);
+        TableauBord.AfficherVueEnsemble(revenus, depenses, solde, nb, taux, moy, epargne);
     }
 
     // ── 2. Répartition dépenses ────────────────────────────────────────────────

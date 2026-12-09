@@ -50,10 +50,15 @@ public class TransactionView
             return null;
         }
 
-        Console.WriteLine("Type : 1. Revenu   2. Dépense");
+        Console.WriteLine("Type : 1. Revenu   2. Dépense   3. Épargne");
         Console.Write("Votre choix : ");
         string typeChoix = Console.ReadLine() ?? "";
-        TypeTransaction type = typeChoix == "1" ? TypeTransaction.Revenu : TypeTransaction.Depense;
+        TypeTransaction type = typeChoix switch
+        {
+            "1" => TypeTransaction.Revenu,
+            "3" => TypeTransaction.Epargne,
+            _   => TypeTransaction.Depense
+        };
 
         Categorie? categorie = ChoisirCategorie(type);
 
@@ -98,13 +103,14 @@ public class TransactionView
             montant = m;
         }
 
-        Console.Write($"Nouveau type [{t.Type}] (1=Revenu / 2=Dépense / Entrée=inchangé) : ");
+        Console.Write($"Nouveau type [{t.Type}] (1=Revenu / 2=Dépense / 3=Épargne / Entrée=inchangé) : ");
         input = Console.ReadLine() ?? "";
         TypeTransaction? type = input switch
         {
             "1" => TypeTransaction.Revenu,
             "2" => TypeTransaction.Depense,
-            _ => null
+            "3" => TypeTransaction.Epargne,
+            _   => null
         };
 
         TypeTransaction typeEffectif = type ?? t.Type;
@@ -145,11 +151,13 @@ public class TransactionView
             Console.WriteLine(new string('-', 80));
             foreach (var t in transactions)
             {
-                string signe = t.Type == TypeTransaction.Revenu ? "+" : "-";
+                string signe = t.Type == TypeTransaction.Revenu ? "+" : t.Type == TypeTransaction.Epargne ? "~" : "-";
                 string couleur = t.Type == TypeTransaction.Revenu ? "" : "";
                 Console.ForegroundColor = t.Type == TypeTransaction.Revenu
                     ? ConsoleColor.Green
-                    : ConsoleColor.Red;
+                    : t.Type == TypeTransaction.Epargne
+                        ? ConsoleColor.Cyan
+                        : ConsoleColor.Red;
                 Console.WriteLine($"{t.Id,-4} {t.Date:dd/MM/yyyy}   {t.Description,-25} {signe}{t.Montant,10:F2} FCFA   {t.Categorie?.Nom ?? "Sans catégorie",-20}");
                 Console.ResetColor();
             }
@@ -173,13 +181,14 @@ public class TransactionView
     // ── Choix du type pour filtre ──────────────────────────────────────────────
     public static TypeTransaction? DemanderTypeFiltre()
     {
-        Console.WriteLine("1. Revenus   2. Dépenses");
+        Console.WriteLine("1. Revenus   2. Dépenses   3. Épargne");
         Console.Write("Votre choix : ");
         return Console.ReadLine() switch
         {
             "1" => TypeTransaction.Revenu,
             "2" => TypeTransaction.Depense,
-            _ => null
+            "3" => TypeTransaction.Epargne,
+            _   => null
         };
     }
 
@@ -208,7 +217,16 @@ public class TransactionView
     // ── Utilitaires ────────────────────────────────────────────────────────────
     private static Categorie? ChoisirCategorie(TypeTransaction type)
     {
-        var cats = ApplicationData.Categories.Where(c => c.Type == type).ToList();
+        // L'épargne n'a pas de catégorie (TypeCategorie n'a pas Epargne)
+        if (type == TypeTransaction.Epargne) return null;
+
+        TypeCategorie typeCategorie = type == TypeTransaction.Revenu
+            ? TypeCategorie.Revenu
+            : TypeCategorie.Depense;
+
+        var cats = ApplicationData.Categories
+            .Where(c => c.Type == typeCategorie && c.Active)
+            .ToList();
         if (cats.Count == 0) return null;
 
         Console.WriteLine("Catégories disponibles :");

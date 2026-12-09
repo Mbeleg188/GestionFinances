@@ -3,5 +3,6 @@ namespace GestionFinances;
 public enum TypeTransaction
 {
     Revenu,
-    Depense
+    Depense,
+    Epargne
 }

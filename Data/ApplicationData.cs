@@ -1,4 +1,3 @@
-
 namespace GestionFinances;
 
 /// <summary>
@@ -16,12 +15,12 @@ public static class ApplicationData
     {
         // Catégories par défaut
         Categories.Add(new Categorie(_nextCategorieId++, "Alimentation", TypeCategorie.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Logement", TypeCategorie.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Transport", TypeCategorie.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Loisirs", TypeCategorie.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Santé", TypeCategorie.Depense));
-        Categories.Add(new Categorie(_nextCategorieId++, "Salaire", TypeCategorie.Revenu));
-        Categories.Add(new Categorie(_nextCategorieId++, "Freelance", TypeCategorie.Revenu));
+        Categories.Add(new Categorie(_nextCategorieId++, "Logement",     TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Transport",    TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Loisirs",      TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Santé",        TypeCategorie.Depense));
+        Categories.Add(new Categorie(_nextCategorieId++, "Salaire",      TypeCategorie.Revenu));
+        Categories.Add(new Categorie(_nextCategorieId++, "Freelance",    TypeCategorie.Revenu));
         Categories.Add(new Categorie(_nextCategorieId++, "Autre revenu", TypeCategorie.Revenu));
     }
 

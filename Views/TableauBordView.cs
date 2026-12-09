@@ -21,7 +21,8 @@ public class TableauBord
     // ── 1. Vue d'ensemble ──────────────────────────────────────────────────────
     public static void AfficherVueEnsemble(
         decimal revenus, decimal depenses, decimal solde,
-        int nbTransactions, double tauxEpargne, decimal moyenneDepenses)
+        int nbTransactions, double tauxEpargne, decimal moyenneDepenses,
+        decimal epargne = 0)
     {
         Console.Clear();
         Console.WriteLine("╔══════════════════════════════════════════╗");
@@ -35,6 +36,10 @@ public class TableauBord
 
         Console.ForegroundColor = ConsoleColor.Red;
         Console.WriteLine($"  💸 Total Dépenses   : {depenses,15:F2} FCFA");
+        Console.ResetColor();
+
+        Console.ForegroundColor = ConsoleColor.Cyan;
+        Console.WriteLine($"  🏦 Total Épargne    : {epargne,15:F2} FCFA");
         Console.ResetColor();
 
         Console.WriteLine(new string('─', 44));

@@ -16,7 +16,12 @@ public class CalculFinancierService
             .Where(t => t.Type == TypeTransaction.Depense)
             .Sum(t => t.Montant);
 
-    public decimal Solde() => TotalRevenus() - TotalDepenses();
+    public decimal TotalEpargne() =>
+        ApplicationData.Transactions
+            .Where(t => t.Type == TypeTransaction.Epargne)
+            .Sum(t => t.Montant);
+
+    public decimal Solde() => TotalRevenus() - TotalDepenses() - TotalEpargne();
 
     // ── Totaux pour un mois donné ──────────────────────────────────────────────
     public decimal RevenusParMois(int annee, int mois) =>

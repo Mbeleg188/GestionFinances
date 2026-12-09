@@ -68,7 +68,12 @@ public class GestionTransactionService
             .Where(t => t.Type == TypeTransaction.Depense)
             .Sum(t => t.Montant);
 
-    public decimal Solde() => TotalRevenus() - TotalDepenses();
+    public decimal TotalEpargne() =>
+        ApplicationData.Transactions
+            .Where(t => t.Type == TypeTransaction.Epargne)
+            .Sum(t => t.Montant);
+
+    public decimal Solde() => TotalRevenus() - TotalDepenses() - TotalEpargne();
 
     public Dictionary<string, decimal> DepensesParCategorie() =>
         ApplicationData.Transactions
