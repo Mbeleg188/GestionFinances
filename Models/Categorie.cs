@@ -1,11 +1,4 @@
 namespace GestionFinances;
-
-public enum TypeCategorie
-{
-    Revenu,
-    Depense
-}
-
 public class Categorie
 {
     public int Id { get; private set; }
