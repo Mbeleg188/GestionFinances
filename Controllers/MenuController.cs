@@ -12,8 +12,7 @@ public class MenuController
             switch (saisie)
             {
                 case "1":
-                    CategorieController controller = new CategorieController();
-controller.Demarrer();
+                    CategorieController.Demarrer();
                     break;
                 case "2":
                     TransactionController.Demarrer();
@@ -22,25 +21,19 @@ controller.Demarrer();
                     TableauBordController.Demarrer();
                     break;
                 case "4":
-                    BilanView.AfficherMenu();
+                    BilanController.Demarrer();
                     break;
                 case "5":
-                    ExportView.AfficherMenu();
+                    ExportController.Demarrer();
                     break;
                 case "0":
-                    Console.WriteLine("Quitter l'application ?");
-                    Console.WriteLine("1. Oui");
-                    Console.WriteLine("2. Non");
-
-                    string? confirmation = Console.ReadLine();
-
-                    if(confirmation == "1")
+                    if (MenuView.ConfirmerQuitterMenu())
                     {
-                        Console.WriteLine("Fermeture de l'application...");
-                        Console.ReadKey();
                         continuer = false;
                     }
-                    
+                    break;
+                default:
+                    MenuView.AfficherErreur("Choix invalide, veuillez réessayer.");
                     break;
             }
         }

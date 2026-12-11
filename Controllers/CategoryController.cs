@@ -1,16 +1,8 @@
-
 namespace GestionFinances;
 
-public class CategorieController
+public static class CategorieController
 {
-    private GestionCategorieService service;
-
-    public CategorieController()
-    {
-        service = new GestionCategorieService();
-    }
-
-    public void Demarrer()
+    public static void Demarrer()
     {
         bool continuer = true;
 
@@ -25,7 +17,7 @@ public class CategorieController
                     break;
 
                 case "2":
-                    AfficherCategories();
+                    CategoryView.AfficherListe(GestionCategorieService.ObtenirCategories());
                     break;
 
                 case "3":
@@ -50,23 +42,15 @@ public class CategorieController
                     break;
 
                 default:
-                    Console.WriteLine("Choix invalide !");
+                    CategoryView.AfficherErreur("Choix invalide !");
                     break;
             }
         }
     }
 
-    private void AjouterCategorie()
+    private static void AjouterCategorie()
     {
-        Console.Write("Entrez le nom de la catégorie : ");
-        string nom = Console.ReadLine() ?? "";
-
-        Console.WriteLine("Choisissez le type de catégorie :");
-        Console.WriteLine("1. Revenu");
-        Console.WriteLine("2. Dépense");
-        Console.Write("Votre choix : ");
-
-        string choixType = Console.ReadLine() ?? "";
+        var (nom, choixType) = CategoryView.SaisirAjout();
 
         TypeCategorie type;
 
@@ -80,155 +64,93 @@ public class CategorieController
         }
         else
         {
-            Console.WriteLine("Type invalide !");
+            CategoryView.AfficherErreur("Type invalide !");
             return;
         }
 
-        bool resultat = service.AjouterCategorie(nom, type);
-
-        if (resultat)
-        {
-            Console.WriteLine("Catégorie ajoutée avec succès !");
-        }
+        if (GestionCategorieService.AjouterCategorie(nom, type))
+            CategoryView.AfficherMessage("Catégorie ajoutée avec succès !");
         else
-        {
-            Console.WriteLine("Impossible d'ajouter cette catégorie.");
-        }
+            CategoryView.AfficherErreur("Impossible d'ajouter cette catégorie (nom vide ou doublon).");
     }
 
-    private void AfficherCategories()
+    private static void ModifierCategorie()
     {
-        List<Categorie> categories = service.ObtenirCategories();
+        CategoryView.AfficherListe(GestionCategorieService.ObtenirCategories(), attendreTouche: false);
 
-        if (categories.Count == 0)
+        if (!int.TryParse(CategoryView.SaisirId("modifier"), out int id))
         {
-            Console.WriteLine("Aucune catégorie enregistrée.");
+            CategoryView.AfficherErreur("Identifiant invalide !");
             return;
         }
 
-        foreach (Categorie categorie in categories)
-        {
-            Console.WriteLine("-------------------------");
-            Console.WriteLine($"ID : {categorie.Id}");
-            Console.WriteLine($"Nom : {categorie.Nom}");
-            Console.WriteLine($"Type : {categorie.Type}");
-            Console.WriteLine($"Statut : {(categorie.Active ? "Active" : "Inactive")}");
-        }
-    }
+        string nouveauNom = CategoryView.SaisirNouveauNom();
 
-    private void ModifierCategorie()
-    {
-        AfficherCategories();
-
-        Console.Write("Entrez l'ID de la catégorie à modifier : ");
-
-        if (!int.TryParse(Console.ReadLine(), out int id))
-        {
-            Console.WriteLine("Identifiant invalide !");
-            return;
-        }
-
-        Console.Write("Entrez le nouveau nom : ");
-        string nouveauNom = Console.ReadLine() ?? "";
-
-        bool resultat = service.ModifierCategorie(id, nouveauNom);
-
-        if (resultat)
-        {
-            Console.WriteLine("Catégorie modifiée avec succès !");
-        }
+        if (GestionCategorieService.ModifierCategorie(id, nouveauNom))
+            CategoryView.AfficherMessage("Catégorie modifiée avec succès !");
         else
-        {
-            Console.WriteLine("Modification impossible. Vérifiez l'ID ou le nom.");
-        }
+            CategoryView.AfficherErreur("Modification impossible. Vérifiez l'ID ou le nom.");
     }
 
-    private void SupprimerCategorie()
+    private static void SupprimerCategorie()
     {
-        AfficherCategories();
+        CategoryView.AfficherListe(GestionCategorieService.ObtenirCategories(), attendreTouche: false);
 
-        Console.Write("Entrez l'ID de la catégorie à supprimer : ");
-
-        if (!int.TryParse(Console.ReadLine(), out int id))
+        if (!int.TryParse(CategoryView.SaisirId("supprimer"), out int id))
         {
-            Console.WriteLine("Identifiant invalide !");
+            CategoryView.AfficherErreur("Identifiant invalide !");
             return;
         }
 
-        Categorie? categorie = service.RechercherCategorie(id);
+        Categorie? categorie = GestionCategorieService.RechercherCategorie(id);
 
         if (categorie == null)
         {
-            Console.WriteLine("Catégorie introuvable !");
+            CategoryView.AfficherErreur("Catégorie introuvable !");
             return;
         }
 
-        Console.Write("Voulez-vous vraiment supprimer cette catégorie ? (O/N) : ");
-        string confirmation = Console.ReadLine() ?? "";
-
-        if (confirmation.Trim().ToUpper() != "O")
+        if (!CategoryView.ConfirmerSuppression(categorie))
         {
-            Console.WriteLine("Suppression annulée.");
+            CategoryView.AfficherMessage("Suppression annulée.");
             return;
         }
 
-        bool resultat = service.SupprimerCategorie(id);
-
-        if (resultat)
-        {
-            Console.WriteLine("Catégorie supprimée avec succès !");
-        }
+        if (GestionCategorieService.SupprimerCategorie(id))
+            CategoryView.AfficherMessage("Catégorie supprimée avec succès !");
         else
-        {
-            Console.WriteLine("Impossible de supprimer cette catégorie : elle est utilisée dans une transaction.");
-        }
+            CategoryView.AfficherErreur("Impossible de supprimer : cette catégorie est utilisée dans une transaction.");
     }
 
-    private void DesactiverCategorie()
+    private static void DesactiverCategorie()
     {
-        AfficherCategories();
+        CategoryView.AfficherListe(GestionCategorieService.ObtenirCategories(), attendreTouche: false);
 
-        Console.Write("Entrez l'ID de la catégorie à désactiver : ");
-
-        if (!int.TryParse(Console.ReadLine(), out int id))
+        if (!int.TryParse(CategoryView.SaisirId("désactiver"), out int id))
         {
-            Console.WriteLine("Identifiant invalide !");
+            CategoryView.AfficherErreur("Identifiant invalide !");
             return;
         }
 
-        bool resultat = service.DesactiverCategorie(id);
-
-        if (resultat)
-        {
-            Console.WriteLine("Catégorie désactivée avec succès !");
-        }
+        if (GestionCategorieService.DesactiverCategorie(id))
+            CategoryView.AfficherMessage("Catégorie désactivée avec succès !");
         else
-        {
-            Console.WriteLine("Désactivation impossible. Vérifiez l'ID ou le statut.");
-        }
+            CategoryView.AfficherErreur("Désactivation impossible. Vérifiez l'ID ou le statut.");
     }
 
-    private void ReactiverCategorie()
+    private static void ReactiverCategorie()
     {
-        AfficherCategories();
+        CategoryView.AfficherListe(GestionCategorieService.ObtenirCategories(), attendreTouche: false);
 
-        Console.Write("Entrez l'ID de la catégorie à réactiver : ");
-
-        if (!int.TryParse(Console.ReadLine(), out int id))
+        if (!int.TryParse(CategoryView.SaisirId("réactiver"), out int id))
         {
-            Console.WriteLine("Identifiant invalide !");
+            CategoryView.AfficherErreur("Identifiant invalide !");
             return;
         }
 
-        bool resultat = service.ReactiverCategorie(id);
-
-        if (resultat)
-        {
-            Console.WriteLine("Catégorie réactivée avec succès !");
-        }
+        if (GestionCategorieService.ReactiverCategorie(id))
+            CategoryView.AfficherMessage("Catégorie réactivée avec succès !");
         else
-        {
-            Console.WriteLine("Réactivation impossible. Vérifiez l'ID ou le statut.");
-        }
+            CategoryView.AfficherErreur("Réactivation impossible. Vérifiez l'ID ou le statut.");
     }
 }

@@ -7,10 +7,21 @@ namespace GestionFinances;
 
 public class GestionCategorieService
 {
-    // Ajouter une catégorie
-    public bool AjouterCategorie(string nom, TypeCategorie type)
+    private static bool EstNomValide(string nom)
     {
         if (string.IsNullOrWhiteSpace(nom))
+            return false;
+
+        // Bloque Ctrl+X, Ctrl+Z, Tabulation, Échap, etc.
+        if (nom.Any(char.IsControl))
+            return false;
+
+        return true;
+    }
+    // Ajouter une catégorie
+    public static bool AjouterCategorie(string nom, TypeCategorie type)
+    {
+        if (!EstNomValide(nom))
             return false;
 
         bool existe = ApplicationData.Categories.Any(c =>
@@ -32,25 +43,26 @@ public class GestionCategorieService
     }
 
     // Afficher les catégories
-    public List<Categorie> ObtenirCategories()
+    public static List<Categorie> ObtenirCategories()
     {
         return ApplicationData.Categories;
     }
 
     // Rechercher une catégorie par son ID
-    public Categorie? RechercherCategorie(int id)
+    public static Categorie? RechercherCategorie(int id)
     {
         return ApplicationData.Categories.FirstOrDefault(c => c.Id == id);
     }
 
     // Modifier une catégorie
-    public bool ModifierCategorie(int id, string nouveauNom)
+    public static bool ModifierCategorie(int id, string nouveauNom)
     {
         Categorie? categorie = RechercherCategorie(id);
 
-        if (categorie == null || string.IsNullOrWhiteSpace(nouveauNom))
+        if (categorie == null || !EstNomValide(nouveauNom))
             return false;
 
+        // Vérifie qu'aucune autre catégorie (différente de celle qu'on modifie) du même type ne porte déjà ce nom.
         bool existe = ApplicationData.Categories.Any(c =>
             c.Id != id &&
             c.Nom.Equals(nouveauNom.Trim(), StringComparison.OrdinalIgnoreCase)
@@ -64,7 +76,7 @@ public class GestionCategorieService
     }
 
     // Supprimer une catégorie
-    public bool SupprimerCategorie(int id)
+    public static bool SupprimerCategorie(int id)
     {
         Categorie? categorie = RechercherCategorie(id);
 
@@ -82,7 +94,7 @@ public class GestionCategorieService
     }
 
     // Désactiver une catégorie
-    public bool DesactiverCategorie(int id)
+    public static bool DesactiverCategorie(int id)
     {
         Categorie? categorie = RechercherCategorie(id);
 
@@ -94,7 +106,7 @@ public class GestionCategorieService
     }
 
     // Réactiver une catégorie
-    public bool ReactiverCategorie(int id)
+    public static bool ReactiverCategorie(int id)
     {
         Categorie? categorie = RechercherCategorie(id);
 
