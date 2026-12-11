@@ -1,17 +1,20 @@
+using System.Globalization;
+
 namespace GestionFinances;
 
-public class TransactionView
+public static class TransactionView
 {
     public static string AfficherMenu()
     {
         Console.Clear();
-        Console.WriteLine("====== GESTION DES TRANSACTIONS ======");
+        Console.WriteLine("========== GESTION DES TRANSACTIONS ==========");
         Console.WriteLine("1. Ajouter une transaction");
         Console.WriteLine("2. Afficher l'historique");
-        Console.WriteLine("3. Filtrer les transactions");
-        Console.WriteLine("4. Modifier une transaction");
-        Console.WriteLine("5. Supprimer une transaction");
+        Console.WriteLine("3. Modifier une transaction");
+        Console.WriteLine("4. Supprimer une transaction");
+        Console.WriteLine("5. Filtrer les transactions");
         Console.WriteLine("0. Retour");
+        Console.WriteLine("9. Menu principal");
         Console.Write("Votre choix : ");
         return Console.ReadLine() ?? "";
     }
@@ -20,7 +23,7 @@ public class TransactionView
     {
         Console.Clear();
         Console.WriteLine("====== FILTRER LES TRANSACTIONS ======");
-        Console.WriteLine("1. Par type (Revenu / Dépense)");
+        Console.WriteLine("1. Par type (Revenu / Dépense / Épargne)");
         Console.WriteLine("2. Par période (dates)");
         Console.WriteLine("3. Par catégorie");
         Console.WriteLine("0. Retour");
@@ -28,118 +31,254 @@ public class TransactionView
         return Console.ReadLine() ?? "";
     }
 
-    // ── Saisie d'une nouvelle transaction ──────────────────────────────────────
-    public static (string description, decimal montant, TypeTransaction type, Categorie? categorie, DateTime date)? SaisirTransaction()
+    public static (string description, decimal montant, TypeTransaction type, Categorie? categorie, DateTime date, MoyenPaiement moyen, string confirmation)? SaisirTransaction()
     {
         Console.Clear();
-        Console.WriteLine("====== AJOUTER UNE TRANSACTION ======");
+        Console.WriteLine("========== NOUVELLE TRANSACTION ==========");
 
-        Console.Write("Description : ");
-        string description = Console.ReadLine()?.Trim() ?? "";
-        if (string.IsNullOrEmpty(description))
+        TypeTransaction? type = DemanderType();
+        if (type == null) return null;
+
+        decimal? montant = DemanderMontant();
+        if (montant == null) return null;
+
+        DateTime? date = DemanderDate();
+        if (date == null) return null;
+
+        string? description = DemanderDescription();
+        if (description == null) return null;
+
+        Categorie? categorie = null;
+        if (type != TypeTransaction.Epargne)
         {
-            AfficherErreur("La description ne peut pas être vide.");
-            return null;
+            categorie = ChoisirCategorieObligatoire(type.Value);
+            if (categorie == null) return null;
         }
 
-        Console.Write("Montant (FCFA) : ");
-        if (!decimal.TryParse(Console.ReadLine()?.Replace(",", "."), System.Globalization.NumberStyles.Any,
-                System.Globalization.CultureInfo.InvariantCulture, out decimal montant) || montant <= 0)
-        {
-            AfficherErreur("Montant invalide. Entrez un nombre positif.");
-            return null;
-        }
+        MoyenPaiement? moyen = DemanderMoyenPaiement();
+        if (moyen == null) return null;
 
-        Console.WriteLine("Type : 1. Revenu   2. Dépense   3. Épargne");
+        string confirmation = AfficherRecapitulatifEtConfirmer(type.Value, montant.Value, date.Value, description, categorie, moyen.Value);
+        return (description, montant.Value, type.Value, categorie, date.Value, moyen.Value, confirmation);
+    }
+
+    public static (TypeTransaction type, decimal montant, DateTime date, string desc, Categorie? cat, MoyenPaiement moyen, string confirmation)? SaisirModificationChampParChamp(Transaction t)
+    {
+        TypeTransaction typeTmp = t.Type;
+        decimal montantTmp = t.Montant;
+        DateTime dateTmp = t.Date;
+        string descTmp = t.Description;
+        Categorie? catTmp = t.Categorie;
+        MoyenPaiement moyenTmp = t.Moyen;
+
+        while (true)
+        {
+            Console.Clear();
+            Console.WriteLine("========== MODIFIER UNE TRANSACTION ==========");
+            Console.WriteLine("Transaction sélectionnée :");
+            Console.WriteLine($"Type        : {LibelleType(typeTmp)}");
+            Console.WriteLine($"Description : {descTmp}");
+            Console.WriteLine($"Montant     : {montantTmp:N0} FCFA");
+            Console.WriteLine($"Date        : {dateTmp:dd/MM/yyyy}");
+            Console.WriteLine($"Catégorie   : {catTmp?.Nom ?? "Aucune"}");
+            Console.WriteLine($"Moyen       : {LibelleMoyen(moyenTmp)}");
+            Console.WriteLine("\nQue voulez-vous modifier ?");
+            Console.WriteLine("1. Type de transaction");
+            Console.WriteLine("2. Montant");
+            Console.WriteLine("3. Date");
+            Console.WriteLine("4. Description");
+            Console.WriteLine("5. Catégorie");
+            Console.WriteLine("6. Moyen de paiement/encaissement");
+            Console.WriteLine("7. Terminer et confirmer");
+            Console.WriteLine("0. Retour");
+            Console.WriteLine("9. Menu principal");
+            Console.Write("Votre choix : ");
+
+            string choix = Console.ReadLine() ?? "";
+            switch (choix)
+            {
+                case "1":
+                    var nouveauType = DemanderType();
+                    if (nouveauType != null)
+                    {
+                        typeTmp = nouveauType.Value;
+                        if (typeTmp == TypeTransaction.Epargne)
+                        {
+                            catTmp = null;
+                        }
+                        else if (catTmp == null || !CategorieCorrespondAuType(catTmp, typeTmp))
+                        {
+                            Console.WriteLine("Ce type exige une catégorie correspondante :");
+                            var nouvelleCat = ChoisirCategorieObligatoire(typeTmp);
+                            if (nouvelleCat != null) catTmp = nouvelleCat;
+                        }
+                    }
+                    break;
+                case "2":
+                    var m = DemanderMontant();
+                    if (m != null) montantTmp = m.Value;
+                    break;
+                case "3":
+                    var d = DemanderDate();
+                    if (d != null) dateTmp = d.Value;
+                    break;
+                case "4":
+                    var desc = DemanderDescription();
+                    if (desc != null) descTmp = desc;
+                    break;
+                case "5":
+                    if (typeTmp == TypeTransaction.Epargne)
+                        AfficherErreur("Une épargne ne possède pas de catégorie.");
+                    else
+                    {
+                        var c = ChoisirCategorieObligatoire(typeTmp);
+                        if (c != null) catTmp = c;
+                    }
+                    break;
+                case "6":
+                    var moy = DemanderMoyenPaiement();
+                    if (moy != null) moyenTmp = moy.Value;
+                    break;
+                case "7":
+                    string confirm = AfficherRecapitulatifEtConfirmer(typeTmp, montantTmp, dateTmp, descTmp, catTmp, moyenTmp);
+                    return (typeTmp, montantTmp, dateTmp, descTmp, catTmp, moyenTmp, confirm);
+                case "0":
+                case "9":
+                    return (typeTmp, montantTmp, dateTmp, descTmp, catTmp, moyenTmp, choix);
+                default:
+                    AfficherErreur("Choix invalide.");
+                    break;
+            }
+        }
+    }
+
+    private static string AfficherRecapitulatifEtConfirmer(TypeTransaction type, decimal montant, DateTime date, string desc, Categorie? cat, MoyenPaiement moyen)
+    {
+        Console.WriteLine("\nRÉCAPITULATIF");
+        Console.WriteLine($"Type        : {LibelleType(type)}");
+        Console.WriteLine($"Montant     : {montant:N0} FCFA");
+        Console.WriteLine($"Date        : {date:dd/MM/yyyy}");
+        Console.WriteLine($"Description : {desc}");
+        if (type != TypeTransaction.Epargne)
+            Console.WriteLine($"Catégorie   : {cat?.Nom}");
+        Console.WriteLine($"Moyen       : {LibelleMoyen(moyen)}");
+
+        while (true)
+        {
+            Console.WriteLine("\nConfirmer ?");
+            Console.WriteLine("1. Oui");
+            Console.WriteLine("2. Non");
+            Console.WriteLine("0. Retour");
+            Console.WriteLine("9. Menu principal");
+            Console.Write("Votre choix : ");
+            string c = Console.ReadLine() ?? "";
+            if (c is "1" or "2" or "0" or "9") return c;
+            Console.WriteLine("[Erreur] Choix invalide.");
+        }
+    }
+
+    private static TypeTransaction? DemanderType()
+    {
+        Console.WriteLine("Type :");
+        Console.WriteLine("1. Revenu");
+        Console.WriteLine("2. Dépense");
+        Console.WriteLine("3. Épargne");
         Console.Write("Votre choix : ");
-        string typeChoix = Console.ReadLine() ?? "";
-        TypeTransaction type = typeChoix switch
+        string choix = Console.ReadLine() ?? "";
+        if (choix == "1") return TypeTransaction.Revenu;
+        if (choix == "2") return TypeTransaction.Depense;
+        if (choix == "3") return TypeTransaction.Epargne;
+
+        AfficherErreur("Type invalide. Choisissez 1, 2 ou 3.");
+        return null;
+    }
+
+    private static decimal? DemanderMontant()
+    {
+        Console.Write("Montant (FCFA) : ");
+        string brut = (Console.ReadLine() ?? "").Replace(" ", "").Replace(",", ".");
+        if (!decimal.TryParse(brut, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal montant) || montant <= 0)
         {
-            "1" => TypeTransaction.Revenu,
-            "3" => TypeTransaction.Epargne,
-            _   => TypeTransaction.Depense
-        };
+            AfficherErreur("Montant invalide. Entrez un nombre strictement positif.");
+            return null;
+        }
+        return montant;
+    }
 
-        Categorie? categorie = ChoisirCategorie(type);
-
+    private static DateTime? DemanderDate()
+    {
         Console.Write("Date (JJ/MM/AAAA) [Entrée = aujourd'hui] : ");
         string dateSaisie = Console.ReadLine() ?? "";
-        DateTime date = DateTime.Today;
-        if (!string.IsNullOrEmpty(dateSaisie) &&
-            !DateTime.TryParseExact(dateSaisie, "dd/MM/yyyy", null,
-                System.Globalization.DateTimeStyles.None, out date))
+        if (string.IsNullOrWhiteSpace(dateSaisie)) return DateTime.Today;
+
+        if (!DateTime.TryParseExact(dateSaisie.Trim(), "dd/MM/yyyy", null, DateTimeStyles.None, out DateTime date))
         {
             AfficherErreur("Format de date invalide. Utilisez JJ/MM/AAAA.");
             return null;
         }
-
-        return (description, montant, type, categorie, date);
+        return date;
     }
 
-    // ── Saisie de modification ─────────────────────────────────────────────────
-    public static (string? description, decimal? montant, TypeTransaction? type, Categorie? categorie, DateTime? date)? SaisirModification(Transaction t)
+    private static string? DemanderDescription()
     {
-        Console.Clear();
-        Console.WriteLine("====== MODIFIER UNE TRANSACTION ======");
-        Console.WriteLine($"Transaction actuelle : {t}");
-        Console.WriteLine("(Laissez vide pour conserver la valeur actuelle)");
-        Console.WriteLine();
-
-        Console.Write($"Nouvelle description [{t.Description}] : ");
-        string input = Console.ReadLine() ?? "";
-        string? description = string.IsNullOrEmpty(input) ? null : input.Trim();
-
-        Console.Write($"Nouveau montant [{t.Montant:F2}] : ");
-        input = Console.ReadLine() ?? "";
-        decimal? montant = null;
-        if (!string.IsNullOrEmpty(input))
+        Console.Write("Description : ");
+        string desc = Console.ReadLine()?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(desc) || desc.Any(char.IsControl))
         {
-            if (!decimal.TryParse(input.Replace(",", "."), System.Globalization.NumberStyles.Any,
-                    System.Globalization.CultureInfo.InvariantCulture, out decimal m) || m <= 0)
-            {
-                AfficherErreur("Montant invalide.");
-                return null;
-            }
-            montant = m;
+            AfficherErreur("La description est obligatoire et ne doit pas contenir de caractères invalides.");
+            return null;
         }
-
-        Console.Write($"Nouveau type [{t.Type}] (1=Revenu / 2=Dépense / 3=Épargne / Entrée=inchangé) : ");
-        input = Console.ReadLine() ?? "";
-        TypeTransaction? type = input switch
-        {
-            "1" => TypeTransaction.Revenu,
-            "2" => TypeTransaction.Depense,
-            "3" => TypeTransaction.Epargne,
-            _   => null
-        };
-
-        TypeTransaction typeEffectif = type ?? t.Type;
-        Console.Write("Changer la catégorie ? (O/N) : ");
-        string changeCat = Console.ReadLine() ?? "";
-        Categorie? categorie = changeCat.ToUpper() == "O" ? ChoisirCategorie(typeEffectif) : null;
-
-        Console.Write($"Nouvelle date [{t.Date:dd/MM/yyyy}] (JJ/MM/AAAA / Entrée=inchangé) : ");
-        input = Console.ReadLine() ?? "";
-        DateTime? date = null;
-        if (!string.IsNullOrEmpty(input))
-        {
-            if (!DateTime.TryParseExact(input, "dd/MM/yyyy", null,
-                    System.Globalization.DateTimeStyles.None, out DateTime d))
-            {
-                AfficherErreur("Format de date invalide.");
-                return null;
-            }
-            date = d;
-        }
-
-        return (description, montant, type, categorie, date);
+        return desc;
     }
 
-    // ── Affichage de la liste ──────────────────────────────────────────────────
-    public static void AfficherListe(List<Transaction> transactions, string titre = "HISTORIQUE DES TRANSACTIONS")
+    private static MoyenPaiement? DemanderMoyenPaiement()
+    {
+        Console.WriteLine("Moyen :");
+        Console.WriteLine("1. Espèces");
+        Console.WriteLine("2. Carte bancaire");
+        Console.WriteLine("3. Mobile Money");
+        Console.Write("Votre choix : ");
+        string choix = Console.ReadLine() ?? "";
+        if (choix == "1") return MoyenPaiement.Especes;
+        if (choix == "2") return MoyenPaiement.CarteBancaire;
+        if (choix == "3") return MoyenPaiement.MobileMoney;
+        AfficherErreur("Moyen de paiement invalide.");
+        return null;
+    }
+private static Categorie? ChoisirCategorieObligatoire(TypeTransaction type)
+    {
+        TypeCategorie typeCat = type == TypeTransaction.Revenu ? TypeCategorie.Revenu : TypeCategorie.Depense;
+        var cats = ApplicationData.Categories.Where(c => c.Type == typeCat && c.Active).ToList();
+
+        if (cats.Count == 0)
+        {
+            AfficherErreur("Aucune catégorie active disponible pour ce type. Créez-en une d'abord.");
+            return null;
+        }
+
+        Console.WriteLine(type == TypeTransaction.Revenu ? "Catégorie de revenu :" : "Catégorie de dépense :");
+        foreach (var c in cats)
+            Console.WriteLine($"{c.Id}. {c.Nom}");
+        Console.Write("Votre choix (ID) : ");
+
+        if (int.TryParse(Console.ReadLine(), out int id))
+        {
+            var choisie = cats.FirstOrDefault(c => c.Id == id);
+            if (choisie != null) return choisie;
+        }
+
+        AfficherErreur("Catégorie invalide ou inactive.");
+        return null;
+    }
+
+    private static bool CategorieCorrespondAuType(Categorie c, TypeTransaction t) =>
+        (t == TypeTransaction.Revenu && c.Type == TypeCategorie.Revenu) ||
+        (t == TypeTransaction.Depense && c.Type == TypeCategorie.Depense);
+
+    public static void AfficherListe(List<Transaction> transactions, string titre = "HISTORIQUE DES TRANSACTIONS", bool attendreTouche = true)
     {
         Console.Clear();
-        Console.WriteLine($"====== {titre} ======");
+        Console.WriteLine($"========== {titre} ==========");
 
         if (transactions.Count == 0)
         {
@@ -147,38 +286,49 @@ public class TransactionView
         }
         else
         {
-            Console.WriteLine($"{"ID",-4} {"Date",-12} {"Description",-25} {"Montant",14} {"Catégorie",-20}");
-            Console.WriteLine(new string('-', 80));
+            Console.WriteLine($"{"ID",-4} {"DATE",-12} {"TYPE",-10} {"DESCRIPTION",-22} {"MONTANT",14} {"CATÉGORIE",-16} {"MOYEN",-15}");
+            Console.WriteLine(new string('-', 98));
             foreach (var t in transactions)
             {
-                string signe = t.Type == TypeTransaction.Revenu ? "+" : t.Type == TypeTransaction.Epargne ? "~" : "-";
-                string couleur = t.Type == TypeTransaction.Revenu ? "" : "";
                 Console.ForegroundColor = t.Type == TypeTransaction.Revenu
                     ? ConsoleColor.Green
                     : t.Type == TypeTransaction.Epargne
                         ? ConsoleColor.Cyan
                         : ConsoleColor.Red;
-                Console.WriteLine($"{t.Id,-4} {t.Date:dd/MM/yyyy}   {t.Description,-25} {signe}{t.Montant,10:F2} FCFA   {t.Categorie?.Nom ?? "Sans catégorie",-20}");
+
+                Console.WriteLine($"{t.Id,-4} {t.Date:dd/MM/yyyy}   {LibelleType(t.Type),-10} {t.Description,-22} {t.Montant,10:N0} FCFA {t.Categorie?.Nom ?? "-",-16} {t.LibelleMoyen(),-15}");
                 Console.ResetColor();
             }
-            Console.WriteLine(new string('-', 80));
-            Console.WriteLine($"Total : {transactions.Count} transaction(s)");
+            Console.WriteLine(new string('-', 98));
         }
 
-        Console.WriteLine("\nAppuyez sur une touche pour continuer...");
-        Console.ReadKey();
+        if (attendreTouche)
+        {
+            Console.WriteLine("\n0. Retour | 9. Menu principal (ou appuyez sur Entrée)");
+            Console.ReadKey();
+        }
     }
 
-    // ── Demande d'un ID ────────────────────────────────────────────────────────
     public static int DemanderIdTransaction(string action)
     {
-        Console.Write($"ID de la transaction à {action} : ");
-        if (int.TryParse(Console.ReadLine(), out int id))
-            return id;
-        return -1;
+        Console.Write($"\nID de la transaction à {action} : ");
+        return int.TryParse(Console.ReadLine(), out int id) ? id : -1;
     }
 
-    // ── Choix du type pour filtre ──────────────────────────────────────────────
+    public static string ConfirmerSuppression(Transaction t)
+    {
+        Console.WriteLine("\nTransaction :");
+        Console.WriteLine($"{LibelleType(t.Type)} - {t.Description} - {t.Montant:N0} FCFA");
+        while (true)
+        {
+            Console.WriteLine("Confirmer la suppression ?");
+            Console.WriteLine("1. Oui\n2. Non\n0. Retour\n9. Menu principal");
+            Console.Write("Votre choix : ");
+            string c = Console.ReadLine() ?? "";
+            if (c is "1" or "2" or "0" or "9") return c;
+        }
+    }
+
     public static TypeTransaction? DemanderTypeFiltre()
     {
         Console.WriteLine("1. Revenus   2. Dépenses   3. Épargne");
@@ -192,20 +342,27 @@ public class TransactionView
         };
     }
 
-    // ── Choix de période ───────────────────────────────────────────────────────
+    public static int? DemanderIdCategorieFiltre(List<Categorie> categories)
+    {
+        Console.Clear();
+        Console.WriteLine("====== FILTRER PAR CATÉGORIE ======");
+        foreach (var c in categories)
+            Console.WriteLine($"  {c.Id}. {c.Nom} ({c.Type})");
+        Console.Write("ID de la catégorie : ");
+        return int.TryParse(Console.ReadLine(), out int id) ? id : null;
+    }
+
     public static (DateTime debut, DateTime fin)? DemanderPeriode()
     {
         Console.Write("Date de début (JJ/MM/AAAA) : ");
-        if (!DateTime.TryParseExact(Console.ReadLine(), "dd/MM/yyyy", null,
-                System.Globalization.DateTimeStyles.None, out DateTime debut))
+        if (!DateTime.TryParseExact(Console.ReadLine(), "dd/MM/yyyy", null, DateTimeStyles.None, out DateTime debut))
         {
             AfficherErreur("Date de début invalide.");
             return null;
         }
 
         Console.Write("Date de fin   (JJ/MM/AAAA) : ");
-        if (!DateTime.TryParseExact(Console.ReadLine(), "dd/MM/yyyy", null,
-                System.Globalization.DateTimeStyles.None, out DateTime fin))
+        if (!DateTime.TryParseExact(Console.ReadLine(), "dd/MM/yyyy", null, DateTimeStyles.None, out DateTime fin))
         {
             AfficherErreur("Date de fin invalide.");
             return null;
@@ -214,37 +371,26 @@ public class TransactionView
         return (debut, fin);
     }
 
-    // ── Utilitaires ────────────────────────────────────────────────────────────
-    private static Categorie? ChoisirCategorie(TypeTransaction type)
+    private static string LibelleType(TypeTransaction t) => t switch
     {
-        // L'épargne n'a pas de catégorie (TypeCategorie n'a pas Epargne)
-        if (type == TypeTransaction.Epargne) return null;
+        TypeTransaction.Revenu => "Revenu",
+        TypeTransaction.Depense => "Dépense",
+        TypeTransaction.Epargne => "Épargne",
+        _ => t.ToString()
+    };
 
-        TypeCategorie typeCategorie = type == TypeTransaction.Revenu
-            ? TypeCategorie.Revenu
-            : TypeCategorie.Depense;
-
-        var cats = ApplicationData.Categories
-            .Where(c => c.Type == typeCategorie && c.Active)
-            .ToList();
-        if (cats.Count == 0) return null;
-
-        Console.WriteLine("Catégories disponibles :");
-        foreach (var c in cats)
-            Console.WriteLine($"  {c.Id}. {c.Nom}");
-        Console.WriteLine("  0. Sans catégorie");
-        Console.Write("Votre choix : ");
-
-        if (int.TryParse(Console.ReadLine(), out int choix) && choix != 0)
-            return cats.FirstOrDefault(c => c.Id == choix);
-
-        return null;
-    }
+    private static string LibelleMoyen(MoyenPaiement m) => m switch
+    {
+        MoyenPaiement.Especes => "Espèces",
+        MoyenPaiement.CarteBancaire => "Carte bancaire",
+        MoyenPaiement.MobileMoney => "Mobile Money",
+        _ => m.ToString()
+    };
 
     public static void AfficherSucces(string message)
     {
         Console.ForegroundColor = ConsoleColor.Green;
-        Console.WriteLine($"✔ {message}");
+        Console.WriteLine($"\n✔ {message}");
         Console.ResetColor();
         Console.ReadKey();
     }
@@ -252,7 +398,7 @@ public class TransactionView
     public static void AfficherErreur(string message)
     {
         Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine($"✘ Erreur : {message}");
+        Console.WriteLine($"\n✘ Erreur : {message}");
         Console.ResetColor();
         Console.ReadKey();
     }
