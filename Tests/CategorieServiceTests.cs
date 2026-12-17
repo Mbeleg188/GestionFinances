@@ -4,51 +4,58 @@ namespace GestionFinances.Tests;
 
 public class CategorieServiceTests
 {
-    private static CategorieServiceImpl CreerService()
-    {
-        ApplicationData.Categories.Clear();
-        return new CategorieServiceImpl();
-    }
-
     // ── Ajouter ───────────────────────────────────────────────────────────────
 
     [Fact]
     public void Ajouter_NouvelleCategorie_EstDansLaListe()
     {
-        var svc = CreerService();
-        var cat = new Categorie(ApplicationData.ProchainIdCategorie(), "Alimentation", TypeCategorie.Depense);
+        ApplicationData.Categories.Clear();
 
-        bool resultat = svc.Ajouter(cat);
+        GestionCategorieService.AjouterCategorie("Alimentation", TypeCategorie.Depense);
 
-        Assert.True(resultat);
         Assert.Contains(ApplicationData.Categories, c => c.Nom == "Alimentation");
     }
 
     [Fact]
-    public void Ajouter_DoublonMemeNomMemeType_Echoue()
+    public void Ajouter_DoublonMemeNomMemeType_LeveException()
     {
-        var svc = CreerService();
-        var cat1 = new Categorie(ApplicationData.ProchainIdCategorie(), "Salaire", TypeCategorie.Revenu);
-        var cat2 = new Categorie(ApplicationData.ProchainIdCategorie(), "Salaire", TypeCategorie.Revenu);
+        ApplicationData.Categories.Clear();
+        GestionCategorieService.AjouterCategorie("Salaire", TypeCategorie.Revenu);
 
-        svc.Ajouter(cat1);
-        bool resultat = svc.Ajouter(cat2);
-
-        Assert.False(resultat);
-        Assert.Single(ApplicationData.Categories.Where(c => c.Nom == "Salaire"));
+        Assert.Throws<CategorieInvalideException>(() =>
+            GestionCategorieService.AjouterCategorie("Salaire", TypeCategorie.Revenu));
     }
 
     [Fact]
     public void Ajouter_MemeNomTypesDifferents_Accepte()
     {
-        var svc = CreerService();
-        var cat1 = new Categorie(ApplicationData.ProchainIdCategorie(), "Prime", TypeCategorie.Revenu);
-        var cat2 = new Categorie(ApplicationData.ProchainIdCategorie(), "Prime", TypeCategorie.Depense);
+        ApplicationData.Categories.Clear();
+        GestionCategorieService.AjouterCategorie("Prime", TypeCategorie.Revenu);
 
-        svc.Ajouter(cat1);
-        bool resultat = svc.Ajouter(cat2);
+        // Ne doit pas lever d'exception
+        GestionCategorieService.AjouterCategorie("Prime", TypeCategorie.Depense);
 
-        Assert.True(resultat);
+        Assert.Equal(2, ApplicationData.Categories.Count(c => c.Nom == "Prime"));
+    }
+
+    [Fact]
+    public void Ajouter_NomVide_LeveException()
+    {
+        ApplicationData.Categories.Clear();
+
+        Assert.Throws<CategorieInvalideException>(() =>
+            GestionCategorieService.AjouterCategorie("   ", TypeCategorie.Depense));
+    }
+
+    // ── RechercherCategorie ───────────────────────────────────────────────────
+
+    [Fact]
+    public void RechercherCategorie_IdInexistant_LeveException()
+    {
+        ApplicationData.Categories.Clear();
+
+        Assert.Throws<CategorieIntrouvableException>(() =>
+            GestionCategorieService.RechercherCategorie(9999));
     }
 
     // ── Désactiver / Réactiver ────────────────────────────────────────────────
@@ -57,29 +64,37 @@ public class CategorieServiceTests
     public void Desactiver_CategorieActive_PasseInactive()
     {
         ApplicationData.Categories.Clear();
-        int id = ApplicationData.ProchainIdCategorie();
-        ApplicationData.Categories.Add(new Categorie(id, "Transport", TypeCategorie.Depense));
+        GestionCategorieService.AjouterCategorie("Transport", TypeCategorie.Depense);
+        int id = ApplicationData.Categories.First(c => c.Nom == "Transport").Id;
 
-        bool resultat = GestionCategorieService.DesactiverCategorie(id);
-        var cat = ApplicationData.Categories.First(c => c.Id == id);
+        GestionCategorieService.DesactiverCategorie(id);
 
-        Assert.True(resultat);
-        Assert.False(cat.Active);
+        Assert.False(ApplicationData.Categories.First(c => c.Id == id).Active);
+    }
+
+    [Fact]
+    public void Desactiver_CategorieDejaInactive_LeveException()
+    {
+        ApplicationData.Categories.Clear();
+        GestionCategorieService.AjouterCategorie("Loisirs", TypeCategorie.Depense);
+        int id = ApplicationData.Categories.First(c => c.Nom == "Loisirs").Id;
+        GestionCategorieService.DesactiverCategorie(id);
+
+        Assert.Throws<CategorieInvalideException>(() =>
+            GestionCategorieService.DesactiverCategorie(id));
     }
 
     [Fact]
     public void Reactiver_CategorieInactive_RepasseActive()
     {
         ApplicationData.Categories.Clear();
-        int id = ApplicationData.ProchainIdCategorie();
-        var cat = new Categorie(id, "Loisirs", TypeCategorie.Depense);
-        ApplicationData.Categories.Add(cat);
-        cat.Desactiver();
+        GestionCategorieService.AjouterCategorie("Loisirs", TypeCategorie.Depense);
+        int id = ApplicationData.Categories.First(c => c.Nom == "Loisirs").Id;
+        GestionCategorieService.DesactiverCategorie(id);
 
-        bool resultat = GestionCategorieService.ReactiverCategorie(id);
+        GestionCategorieService.ReactiverCategorie(id);
 
-        Assert.True(resultat);
-        Assert.True(cat.Active);
+        Assert.True(ApplicationData.Categories.First(c => c.Id == id).Active);
     }
 
     // ── Supprimer ─────────────────────────────────────────────────────────────
@@ -89,32 +104,27 @@ public class CategorieServiceTests
     {
         ApplicationData.Categories.Clear();
         ApplicationData.Transactions.Clear();
-        int id = ApplicationData.ProchainIdCategorie();
-        ApplicationData.Categories.Add(new Categorie(id, "ASupprimer", TypeCategorie.Depense));
+        GestionCategorieService.AjouterCategorie("ASupprimer", TypeCategorie.Depense);
+        int id = ApplicationData.Categories.First(c => c.Nom == "ASupprimer").Id;
 
-        bool resultat = GestionCategorieService.SupprimerCategorie(id);
+        GestionCategorieService.SupprimerCategorie(id);
 
-        Assert.True(resultat);
         Assert.DoesNotContain(ApplicationData.Categories, c => c.Id == id);
     }
 
     [Fact]
-    public void Supprimer_UtiliseeParTransaction_Echoue()
+    public void Supprimer_UtiliseeParTransaction_LeveException()
     {
         ApplicationData.Categories.Clear();
         ApplicationData.Transactions.Clear();
-        int id = ApplicationData.ProchainIdCategorie();
-        var cat = new Categorie(id, "Utilisee", TypeCategorie.Depense);
-        ApplicationData.Categories.Add(cat);
+        GestionCategorieService.AjouterCategorie("Utilisee", TypeCategorie.Depense);
+        var cat = ApplicationData.Categories.First(c => c.Nom == "Utilisee");
 
-        // Ajouter une transaction qui utilise cette catégorie
         ApplicationData.Transactions.Add(new Transaction(
             ApplicationData.ProchainIdTransaction(),
             "Test", 1000, TypeTransaction.Depense, cat, DateTime.Today, MoyenPaiement.Especes));
 
-        bool resultat = GestionCategorieService.SupprimerCategorie(id);
-
-        Assert.False(resultat);
-        Assert.Contains(ApplicationData.Categories, c => c.Id == id);
+        Assert.Throws<CategorieSupprimerException>(() =>
+            GestionCategorieService.SupprimerCategorie(cat.Id));
     }
 }

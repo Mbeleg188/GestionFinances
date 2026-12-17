@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,111 +6,90 @@ namespace GestionFinances;
 
 public class GestionCategorieService
 {
-    private static bool EstNomValide(string nom)
+    private static void ValiderNom(string nom)
     {
         if (string.IsNullOrWhiteSpace(nom))
-            return false;
+            throw new CategorieInvalideException("Le nom de la catégorie ne peut pas être vide.");
 
-        // Bloque Ctrl+X, Ctrl+Z, Tabulation, Échap, etc.
         if (nom.Any(char.IsControl))
-            return false;
-
-        return true;
+            throw new CategorieInvalideException("Le nom contient des caractères non autorisés.");
     }
-    // Ajouter une catégorie
+
+    // ── Ajouter ───────────────────────────────────────────────────────────────
     public static bool AjouterCategorie(string nom, TypeCategorie type)
     {
-        if (!EstNomValide(nom))
-            return false;
+        ValiderNom(nom);
 
         bool existe = ApplicationData.Categories.Any(c =>
-            c.Nom.Equals(nom.Trim(), StringComparison.OrdinalIgnoreCase)
-            && c.Type == type);
+            c.Nom.Equals(nom.Trim(), StringComparison.OrdinalIgnoreCase) && c.Type == type);
 
         if (existe)
-            return false;
+            throw new CategorieInvalideException($"Une catégorie \"{nom.Trim()}\" de type {type} existe déjà.");
 
-        Categorie categorie = new Categorie(
-            ApplicationData.ProchainIdCategorie(),
-            nom.Trim(),
-            type
-        );
-
-        ApplicationData.Categories.Add(categorie);
+        ApplicationData.Categories.Add(new Categorie(
+            ApplicationData.ProchainIdCategorie(), nom.Trim(), type));
 
         return true;
     }
 
-    // Afficher les catégories
-    public static List<Categorie> ObtenirCategories()
-    {
-        return ApplicationData.Categories;
-    }
+    // ── Lire ──────────────────────────────────────────────────────────────────
+    public static List<Categorie> ObtenirCategories() => ApplicationData.Categories;
 
-    // Rechercher une catégorie par son ID
-    public static Categorie? RechercherCategorie(int id)
-    {
-        return ApplicationData.Categories.FirstOrDefault(c => c.Id == id);
-    }
+    public static Categorie RechercherCategorie(int id) =>
+        ApplicationData.Categories.FirstOrDefault(c => c.Id == id)
+        ?? throw new CategorieIntrouvableException(id);
 
-    // Modifier une catégorie
+    // ── Modifier ──────────────────────────────────────────────────────────────
     public static bool ModifierCategorie(int id, string nouveauNom)
     {
-        Categorie? categorie = RechercherCategorie(id);
+        ValiderNom(nouveauNom);
 
-        if (categorie == null || !EstNomValide(nouveauNom))
-            return false;
+        Categorie categorie = RechercherCategorie(id); // lève CategorieIntrouvableException si absent
 
-        // Vérifie qu'aucune autre catégorie (différente de celle qu'on modifie) du même type ne porte déjà ce nom.
         bool existe = ApplicationData.Categories.Any(c =>
             c.Id != id &&
-            c.Nom.Equals(nouveauNom.Trim(), StringComparison.OrdinalIgnoreCase)
-            && c.Type == categorie.Type);
+            c.Nom.Equals(nouveauNom.Trim(), StringComparison.OrdinalIgnoreCase) &&
+            c.Type == categorie.Type);
 
         if (existe)
-            return false;
+            throw new CategorieInvalideException($"Une catégorie \"{nouveauNom.Trim()}\" de type {categorie.Type} existe déjà.");
 
         categorie.ModifierNom(nouveauNom);
         return true;
     }
 
-    // Supprimer une catégorie
+    // ── Supprimer ─────────────────────────────────────────────────────────────
     public static bool SupprimerCategorie(int id)
     {
-        Categorie? categorie = RechercherCategorie(id);
+        Categorie categorie = RechercherCategorie(id); // lève CategorieIntrouvableException si absent
 
-        if (categorie == null)
-            return false;
-
-        bool estUtilisee = ApplicationData.Transactions.Any(t =>
-            t.Categorie?.Id == id);
-
+        bool estUtilisee = ApplicationData.Transactions.Any(t => t.Categorie?.Id == id);
         if (estUtilisee)
-            return false;
+            throw new CategorieSupprimerException(categorie.Nom);
 
         ApplicationData.Categories.Remove(categorie);
         return true;
     }
 
-    // Désactiver une catégorie
+    // ── Désactiver ────────────────────────────────────────────────────────────
     public static bool DesactiverCategorie(int id)
     {
-        Categorie? categorie = RechercherCategorie(id);
+        Categorie categorie = RechercherCategorie(id);
 
-        if (categorie == null || !categorie.Active)
-            return false;
+        if (!categorie.Active)
+            throw new CategorieInvalideException($"La catégorie \"{categorie.Nom}\" est déjà désactivée.");
 
         categorie.Desactiver();
         return true;
     }
 
-    // Réactiver une catégorie
+    // ── Réactiver ─────────────────────────────────────────────────────────────
     public static bool ReactiverCategorie(int id)
     {
-        Categorie? categorie = RechercherCategorie(id);
+        Categorie categorie = RechercherCategorie(id);
 
-        if (categorie == null || categorie.Active)
-            return false;
+        if (categorie.Active)
+            throw new CategorieInvalideException($"La catégorie \"{categorie.Nom}\" est déjà active.");
 
         categorie.Reactiver();
         return true;

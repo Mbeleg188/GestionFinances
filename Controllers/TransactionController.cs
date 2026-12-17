@@ -10,25 +10,13 @@ public static class TransactionController
             string choix = TransactionView.AfficherMenu();
             switch (choix)
             {
-                case "1":
-                    Ajouter();
-                    break;
-                case "2":
-                    AfficherHistorique();
-                    break;
-                case "3":
-                    Modifier(ref continuer);
-                    break;
-                case "4":
-                    Supprimer(ref continuer);
-                    break;
-                case "5":
-                    FiltrerTransactions();
-                    break;
+                case "1": Ajouter();                    break;
+                case "2": AfficherHistorique();         break;
+                case "3": Modifier(ref continuer);      break;
+                case "4": Supprimer(ref continuer);     break;
+                case "5": FiltrerTransactions();        break;
                 case "0":
-                case "9":
-                    continuer = false;
-                    break;
+                case "9": continuer = false;            break;
                 default:
                     TransactionView.AfficherErreur("Choix invalide.");
                     break;
@@ -36,19 +24,31 @@ public static class TransactionController
         }
     }
 
+    // ── Ajouter ───────────────────────────────────────────────────────────────
     private static void Ajouter()
     {
         var saisie = TransactionView.SaisirTransaction();
         if (saisie == null) return;
 
         var (description, montant, type, categorie, date, moyen, confirmation) = saisie.Value;
-        if (confirmation == "1")
+        if (confirmation != "1") return;
+
+        try
         {
             GestionTransactionService.Ajouter(description, montant, type, categorie, date, moyen);
             TransactionView.AfficherSucces("Transaction enregistrée avec succès !");
         }
+        catch (TransactionInvalideException ex)
+        {
+            TransactionView.AfficherErreur(ex.Message);
+        }
+        catch (GestionFinancesException ex)
+        {
+            TransactionView.AfficherErreur(ex.Message);
+        }
     }
 
+    // ── Historique ────────────────────────────────────────────────────────────
     private static void AfficherHistorique(bool attendreTouche = true)
     {
         var liste = GestionTransactionService.ObtenirTout()
@@ -57,15 +57,21 @@ public static class TransactionController
         TransactionView.AfficherListe(liste, attendreTouche: attendreTouche);
     }
 
+    // ── Modifier ──────────────────────────────────────────────────────────────
     private static void Modifier(ref bool continuer)
     {
         AfficherHistorique(attendreTouche: false);
 
         int id = TransactionView.DemanderIdTransaction("modifier");
-        var t = GestionTransactionService.ObtenirParId(id);
-        if (t == null)
+
+        Transaction? t = null;
+        try
         {
-            TransactionView.AfficherErreur($"Aucune transaction trouvée avec l'ID {id}.");
+            t = GestionTransactionService.ObtenirParId(id);
+        }
+        catch (TransactionIntrouvableException ex)
+        {
+            TransactionView.AfficherErreur(ex.Message);
             return;
         }
 
@@ -73,41 +79,55 @@ public static class TransactionController
         if (modif == null) return;
 
         var (type, montant, date, desc, cat, moyen, confirmation) = modif.Value;
-        if (confirmation == "1")
+
+        if (confirmation == "9") { continuer = false; return; }
+        if (confirmation != "1") return;
+
+        try
         {
             GestionTransactionService.AppliquerModification(t, type, montant, date, desc, cat, moyen);
             TransactionView.AfficherSucces("Transaction modifiée avec succès !");
         }
-        else if (confirmation == "9")
+        catch (TransactionInvalideException ex)
         {
-            continuer = false;
+            TransactionView.AfficherErreur(ex.Message);
         }
     }
 
+    // ── Supprimer ─────────────────────────────────────────────────────────────
     private static void Supprimer(ref bool continuer)
     {
         AfficherHistorique(attendreTouche: false);
 
         int id = TransactionView.DemanderIdTransaction("supprimer");
-        var t = GestionTransactionService.ObtenirParId(id);
-        if (t == null)
+
+        Transaction? t = null;
+        try
         {
-            TransactionView.AfficherErreur($"Aucune transaction trouvée avec l'ID {id}.");
+            t = GestionTransactionService.ObtenirParId(id);
+        }
+        catch (TransactionIntrouvableException ex)
+        {
+            TransactionView.AfficherErreur(ex.Message);
             return;
         }
 
         string confirm = TransactionView.ConfirmerSuppression(t);
-        if (confirm == "1")
+        if (confirm == "9") { continuer = false; return; }
+        if (confirm != "1") return;
+
+        try
         {
             GestionTransactionService.Supprimer(t);
             TransactionView.AfficherSucces("Transaction supprimée avec succès.");
         }
-        else if (confirm == "9")
+        catch (TransactionIntrouvableException ex)
         {
-            continuer = false;
+            TransactionView.AfficherErreur(ex.Message);
         }
     }
 
+    // ── Filtres ───────────────────────────────────────────────────────────────
     private static void FiltrerTransactions()
     {
         bool continuer = true;
@@ -119,20 +139,42 @@ public static class TransactionController
                 case "1":
                     TypeTransaction? type = TransactionView.DemanderTypeFiltre();
                     if (type == null) { TransactionView.AfficherErreur("Type invalide."); break; }
-                    string titre = type == TypeTransaction.Revenu ? "REVENUS" : type == TypeTransaction.Epargne ? "ÉPARGNES" : "DÉPENSES";
-                    TransactionView.AfficherListe(GestionTransactionService.ObtenirParType(type.Value), titre);
+                    string titre = type switch
+                    {
+                        TypeTransaction.Revenu  => "REVENUS",
+                        TypeTransaction.Epargne => "ÉPARGNES",
+                        _                       => "DÉPENSES"
+                    };
+                    TransactionView.AfficherListe(
+                        GestionTransactionService.ObtenirParType(type.Value), titre);
                     break;
+
                 case "2":
                     var periode = TransactionView.DemanderPeriode();
-                    if (periode != null)
-                        TransactionView.AfficherListe(GestionTransactionService.ObtenirParPeriode(periode.Value.debut, periode.Value.fin), $"DU {periode.Value.debut:dd/MM/yyyy} AU {periode.Value.fin:dd/MM/yyyy}");
+                    if (periode == null) break;
+                    try
+                    {
+                        var liste = GestionTransactionService.ObtenirParPeriode(
+                            periode.Value.debut, periode.Value.fin);
+                        TransactionView.AfficherListe(liste,
+                            $"DU {periode.Value.debut:dd/MM/yyyy} AU {periode.Value.fin:dd/MM/yyyy}");
+                    }
+                    catch (TransactionInvalideException ex)
+                    {
+                        TransactionView.AfficherErreur(ex.Message);
+                    }
                     break;
+
                 case "3":
                     int? catId = TransactionView.DemanderIdCategorieFiltre(ApplicationData.Categories);
-                    var cat = catId.HasValue ? ApplicationData.Categories.FirstOrDefault(c => c.Id == catId.Value) : null;
+                    if (!catId.HasValue) break;
+                    var cat = ApplicationData.Categories.FirstOrDefault(c => c.Id == catId.Value);
                     if (cat == null) { TransactionView.AfficherErreur("Catégorie introuvable."); break; }
-                    TransactionView.AfficherListe(GestionTransactionService.ObtenirParCategorie(cat.Id), $"CATÉGORIE : {cat.Nom.ToUpper()}");
+                    TransactionView.AfficherListe(
+                        GestionTransactionService.ObtenirParCategorie(cat.Id),
+                        $"CATÉGORIE : {cat.Nom.ToUpper()}");
                     break;
+
                 case "0":
                     continuer = false;
                     break;
